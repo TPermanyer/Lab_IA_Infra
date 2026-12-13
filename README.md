@@ -5,21 +5,65 @@ de los datasets podrían engañar a un detector?
 
 **Estado:** hechas Extract (Bronze) y Transform (Silver y Gold). Faltan Load y el dashboard.
 
-## Cómo ejecutarlo
+## Cómo ejecutarlo desde cero
 
-Hace falta [uv](https://docs.astral.sh/uv/) (instala Python y las dependencias).
+Hace falta Git y Python 3.11, 3.12 o 3.13 (con 3.14 o superior `pyarrow` no se instala). La
+versión recomendada está en `.python-version`.
+
+1. Clonar el repositorio en la versión entregada:
+
+   ```bash
+   git clone https://github.com/TPermanyer/Lab_IA_Infra.git
+   cd Lab_IA_Infra
+   git checkout v1.0
+   ```
+
+2. Instalar las dependencias, con una de estas dos opciones:
+
+   - Con [uv](https://docs.astral.sh/uv/getting-started/installation/) (recomendado; descarga
+     Python 3.13 si no está instalado y usa las versiones exactas de `uv.lock`):
+
+     ```bash
+     uv sync
+     ```
+
+   - Sin uv, con las mismas versiones fijadas en `requirements.txt`:
+
+     ```bash
+     python3.13 -m venv .venv
+     source .venv/bin/activate          # en Windows: .venv\Scripts\activate
+     pip install -r requirements.txt pytest
+     ```
+
+3. (Opcional) Copiar `.env.example` a `.env`. Solo hace falta poner un `HF_TOKEN` de Hugging
+   Face si la descarga da errores 429; el archivo `.env` no se sube a GitHub.
+
+4. Ejecutar el pipeline entero:
+
+   ```bash
+   uv run python main.py              # o, con el entorno activado: python main.py
+   ```
+
+   La primera vez descarga unas 1.000 imágenes (unos 6 minutos) y crea `data/bronze`,
+   `data/silver` y `data/gold`. Si se ejecuta otra vez, no vuelve a descargar nada. Si una
+   etapa falla, el pipeline se para con un mensaje que dice en cuál.
+
+5. Comprobar que todo funciona:
+
+   ```bash
+   uv run pytest                      # o: python -m pytest
+   ```
+
+Otras órdenes útiles:
 
 ```bash
-uv run python main.py
-```
-
-Descarga unas 1.000 imágenes (unos 10 minutos) y las transforma. Si se ejecuta otra vez, no
-vuelve a descargar nada.
-
-```bash
+uv run python main.py --stage extract     # solo descarga a Bronze
 uv run python main.py --stage transform   # reconstruye Silver y Gold desde Bronze, sin red
 uv run python scripts/sample_run.py       # prueba rápida con ~40 imágenes en data/sample/
 ```
+
+Los datos no están en GitHub: los genera el paso 4. Las versiones de los datasets y la muestra
+están fijadas en `config/datasets.yaml`, así que cualquiera obtiene las mismas imágenes.
 
 ## De dónde salen los datos
 
@@ -98,3 +142,5 @@ Ejemplo de una fila de Silver (texto recortado):
 ```bash
 uv run pytest
 ```
+
+Hay tests sin red para Extract y Transform (44 en total).
