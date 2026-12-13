@@ -30,6 +30,10 @@ pandas==3.1.2
     # via visual-trust-lab
 pillow==13.0.0
     # via visual-trust-lab
+psycopg==3.3.10
+    # via visual-trust-lab
+psycopg-binary==3.3.10 ; implementation_name != 'pypy'
+    # via psycopg
 pyarrow==24.0.0
     # via visual-trust-lab
 python-dateutil==4.0.0
@@ -39,10 +43,13 @@ python-dotenv==1.2.4
 pyyaml==6.0.4
     # via visual-trust-lab
 typing-extensions==4.16.0
-    # via anyio
+    # via
+    #   anyio
+    #   psycopg
 tzdata==2026.6
     # via
     #   pandas
+    #   psycopg
     #   python-dateutil
 wcwidth==0.9.6
     # via ftfy

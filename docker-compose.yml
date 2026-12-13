@@ -1,0 +1,28 @@
+# Base de datos de la etapa Load: PostgreSQL 16 en local.
+#
+#   docker compose up -d      # arranca (los datos persisten en el volumen pgdata)
+#   docker compose down       # para; `down -v` borra también los datos
+#
+# Usuario, contraseña y base salen de .env (ver .env.example); si no hay .env se
+# usan los valores por defecto, que coinciden con los de etl_load/db.py.
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: visual-trust-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-visual_trust}
+      POSTGRES_USER: ${POSTGRES_USER:-vtl}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vtl_local}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  pgdata:

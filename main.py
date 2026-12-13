@@ -1,8 +1,11 @@
 """Punto de entrada del pipeline.
 
-    uv run python main.py                     # Extract (lo que falte) + Transform
+    uv run python main.py                     # Extract (lo que falte) + Transform + Load
     uv run python main.py --force             # repite la descarga
     uv run python main.py --stage transform   # reconstruye Silver y Gold desde Bronze, sin red
+    uv run python main.py --stage load        # carga Silver y Gold en PostgreSQL
+
+Load necesita PostgreSQL en marcha: `docker compose up -d`.
 """
 
 import argparse
@@ -14,6 +17,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from etl_extract.run import SOURCES, run
+from etl_load.run import run as run_load
 from etl_transform.run import run as run_transform
 
 ROOT = Path(__file__).resolve().parent
@@ -37,7 +41,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--force", action="store_true", help="repite la descarga aunque ya exista")
     parser.add_argument("--only", choices=SOURCES, help="descarga solo una fuente")
-    parser.add_argument("--stage", choices=["all", "extract", "transform"], default="all",
+    parser.add_argument("--stage", choices=["all", "extract", "transform", "load"], default="all",
                         help="etapa a ejecutar (por defecto, todas en orden)")
     args = parser.parse_args()
 
@@ -48,6 +52,7 @@ def main() -> int:
         "extract": lambda: run(ROOT / "config" / "datasets.yaml", data / "bronze", args.force, args.only),
         "transform": lambda: run_transform(ROOT / "config" / "transform.yaml", data / "bronze",
                                            data / "silver", data / "gold"),
+        "load": lambda: run_load(data / "silver", data / "gold"),
     }
     for name, stage in stages.items():
         if args.stage not in ("all", name):
