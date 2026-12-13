@@ -1,0 +1,42 @@
+# Qué se descarga. `revision` fija la versión exacta del dataset y `seed` la
+# muestra, para que todo el mundo obtenga las mismas imágenes.
+# `max_blocks` limita cuántos bloques (~100 MB cada uno) se leen como máximo.
+
+openfake:
+  repo: ComplexDataLab/OpenFake
+  revision: d55c35d7425ae688a161c5026000352e0e91d331
+  # Solo `test`: las fotos reales de train/validation son de LAION y Pexels
+  # (memes, carteles y fotos muy retocadas).
+  files: core/test-{:05d}-of-00013.parquet
+  n_files: 13
+  max_blocks: 30
+  seed: 42
+  image_column: image
+  sha256_column: image_sha256   # se comprueba la huella de cada imagen
+  id_column: row_id
+  # Solo type real/base: se excluyen vídeo e imágenes subidas por usuarios (anime).
+  quotas:
+    - {name: imagenet, where: {model: imagenet, type: real}, n: 125}            # real
+    - {name: docci, where: {model: docci, type: real}, n: 125}                  # real
+    - {name: flux.2-klein-9b, where: {model: flux.2-klein-9b, type: base}, n: 95}  # IA
+    - {name: z-image-turbo, where: {model: z-image-turbo, type: base}, n: 95}      # IA
+    - {name: midjourney-7, where: {model: midjourney-7, type: base}, n: 60}        # IA
+
+defactify:
+  repo: Rajarshi-Roy-research/Defactify_Image_Dataset
+  revision: 1c3b714c9691eb6dd11c2c1e92eab1ac29584fa0
+  # Las imágenes de IA se generaron con la descripción de una foto real de COCO.
+  # El dataset no declara licencia: solo uso académico, sin redistribuir.
+  files: data/validation-{:05d}-of-00002.parquet
+  n_files: 2
+  max_blocks: 6
+  seed: 42
+  image_column: Image
+  # Label_B: 0 = real (COCO), 1-5 = generador
+  quotas:
+    - {name: coco, where: {Label_B: 0}, n: 250}        # real
+    - {name: sd-2.1, where: {Label_B: 1}, n: 50}       # IA
+    - {name: sdxl, where: {Label_B: 2}, n: 50}         # IA
+    - {name: sd-3, where: {Label_B: 3}, n: 50}         # IA
+    - {name: dalle-3, where: {Label_B: 4}, n: 50}      # IA
+    - {name: midjourney-6, where: {Label_B: 5}, n: 50} # IA
