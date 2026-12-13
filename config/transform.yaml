@@ -1,0 +1,35 @@
+# Cómo se transforma Bronze en Silver y Gold. Cambiar algo aquí y volver a
+# ejecutar `python main.py --stage transform` reconstruye Silver y Gold desde
+# Bronze, sin descargar nada.
+
+image:
+  size: 256              # Silver guarda cada imagen como un cuadrado de size x size
+  jpeg_quality: 95       # todas se vuelven a codificar igual (JPEG, sin EXIF)
+  min_side: 64           # por debajo de esto la imagen no sirve: cuarentena
+  max_side: 16384        # por encima, probablemente es un archivo corrupto
+  max_megapixels: 100    # protección contra "bombas de descompresión"
+
+quality:
+  # Si más de este porcentaje de registros acaba en cuarentena, algo va mal
+  # (un cambio en la fuente o un bug) y el pipeline se para.
+  max_quarantine_ratio: 0.05
+
+dedup:
+  # Distancia de Hamming máxima entre dos dHash para marcar casi-duplicados
+  # (misma foto recomprimida o redimensionada). Solo se marcan, no se borran.
+  near_duplicate_max_distance: 4
+
+sources:
+  openfake:
+    # `type` que se aceptan; el resto (vídeo, subidas de usuarios) se filtra.
+    # La versión fijada usa "base" y versiones nuevas usan "image".
+    keep_types: [real, base, image]
+  defactify:
+    # Label_B: 0 = foto real de COCO, 1-5 = generador
+    label_b_models:
+      0: coco
+      1: sd-2.1
+      2: sdxl
+      3: sd-3
+      4: dalle-3
+      5: midjourney-6
