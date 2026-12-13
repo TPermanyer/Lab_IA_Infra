@@ -3,9 +3,13 @@ name = "visual-trust-lab"
 version = "0.1.0"
 description = "ETL de imágenes reales y generadas por IA"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.11,<3.14"
 dependencies = [
+    "ftfy>=6.3,<7",
     "httpx==0.28.1",
+    "numpy>=2.2,<3",
+    "pandas>=2.2,<4",
+    "pillow>=11,<14",
     "pyarrow>=21,<25",
     "python-dotenv>=1.1,<2",
     "pyyaml>=6.0.2,<7",
