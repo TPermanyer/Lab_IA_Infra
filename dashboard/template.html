@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visual Trust Lab</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.1/echarts.min.js"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f3f2f1;
+    --surface: #ffffff;
+    --ink: #191919;
+    --muted: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --border: rgba(11, 11, 11, 0.10);
+    --hover: rgba(11, 11, 11, 0.04);
+    --real: #257de0;
+    --ai: #f47230;
+    --bar: #1b1b1b;
+    --bar-ink: #f3f3f3;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --page: #0b0b0b;
+      --surface: #191919;
+      --ink: #efefef;
+      --muted: #9c9c9c;
+      --grid: #303030;
+      --axis: #474747;
+      --border: rgba(255, 255, 255, 0.10);
+      --hover: rgba(255, 255, 255, 0.05);
+      --real: #338ced;
+      --ai: #e76624;
+      --bar: #000000;
+      --shadow: none;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface: #191919;
+    --ink: #efefef;
+    --muted: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.10);
+    --hover: rgba(255, 255, 255, 0.05);
+    --real: #338ced;
+    --ai: #e76624;
+    --bar: #000000;
+    --shadow: none;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+
+  /* Barra superior, como la cabecera de un informe de Power BI */
+  .appbar {
+    display: flex; align-items: center; gap: 12px;
+    height: 48px; padding: 0 20px;
+    background: var(--bar); color: var(--bar-ink);
+  }
+  .appbar .mark { width: 22px; height: 22px; flex: none; }
+  .appbar .name { font-weight: 600; letter-spacing: 0.01em; }
+  .appbar .crumb { color: #a8a8a8; font-size: 13px; }
+  .appbar .meta { margin-left: auto; color: #a8a8a8; font-size: 12px; white-space: nowrap; }
+  .theme-btn {
+    border: 1px solid #3a3a3a; background: transparent; color: var(--bar-ink);
+    border-radius: 6px; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer;
+  }
+  .theme-btn:hover { background: #2a2a2a; }
+
+  .canvas { max-width: 1440px; margin: 0 auto; padding: 24px 20px 32px; }
+
+  .intro h1 { margin: 0 0 4px; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+  .intro p { margin: 0; color: var(--muted); max-width: 820px; }
+
+  /* Segmentaciones (slicers): una fila, encima de todo lo que filtran */
+  .slicers {
+    display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 24px;
+    margin: 20px 0 16px; padding: 12px 16px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow);
+  }
+  .slicer { display: flex; flex-direction: column; gap: 6px; }
+  .slicer > span, .slicer > label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .seg button {
+    border: 0; border-right: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    padding: 6px 14px; font: inherit; font-size: 13px; cursor: pointer;
+  }
+  .seg button:last-child { border-right: 0; }
+  .seg button:hover { background: var(--hover); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); font-weight: 600; }
+  select {
+    min-width: 200px; padding: 6px 10px; font: inherit; font-size: 13px;
+    color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  }
+  .reset {
+    margin-left: auto; border: 1px solid var(--border); background: transparent; color: var(--ink);
+    border-radius: 6px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer;
+  }
+  .reset:hover { background: var(--hover); }
+  .reset:disabled { opacity: 0.4; cursor: default; }
+  button:focus-visible, select:focus-visible, th:focus-visible, tr:focus-visible {
+    outline: 2px solid var(--real); outline-offset: 2px;
+  }
+
+  /* Tarjetas KPI */
+  .kpis { display: grid; grid-template-columns: 2fr repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+  .kpi {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow);
+    padding: 16px 18px; display: flex; flex-direction: column; gap: 4px; min-width: 0;
+  }
+  .kpi .label { font-size: 13px; color: var(--muted); }
+  .kpi .value { font-size: 30px; font-weight: 600; line-height: 1.15; }
+  .kpi .sub { font-size: 12px; color: var(--muted); }
+  .kpi.hero .value { font-size: 56px; letter-spacing: -0.02em; }
+  .kpi.hero .split { display: flex; gap: 18px; margin-top: 6px; font-size: 13px; }
+  .kpi.hero .split b { font-weight: 600; }
+
+  /* Rejilla de visuales */
+  .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 12px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow);
+    padding: 14px 16px 10px; min-width: 0; display: flex; flex-direction: column;
+  }
+  .card > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 6px; }
+  .card h2 { margin: 0; font-size: 14px; font-weight: 600; }
+  .card .desc { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--muted); }
+  .legend { margin-left: auto; display: flex; gap: 12px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .legend i.dot { border-radius: 50%; }
+  .chart { width: 100%; height: 340px; }
+  .chart.short { height: 300px; }
+  .span-5 { grid-column: span 5; } .span-7 { grid-column: span 7; }
+  .span-4 { grid-column: span 4; } .span-12 { grid-column: span 12; }
+
+  /* Comparativa de contenido */
+  .compare { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .compare th { font-size: 12px; font-weight: 600; color: var(--muted); text-align: right; padding: 6px 4px; border-bottom: 1px solid var(--axis); }
+  .compare th:first-child, .compare td:first-child { text-align: left; }
+  .compare td { padding: 10px 4px; text-align: right; border-bottom: 1px solid var(--grid); }
+  .compare tr:last-child td { border-bottom: 0; }
+  .compare .k { display: inline-block; width: 12px; height: 2px; margin-right: 6px; vertical-align: 3px; }
+  .verdict { margin: 12px 0 4px; font-size: 12px; color: var(--muted); }
+
+  /* Tabla de detalle */
+  .table-wrap { overflow-x: auto; margin-top: 4px; }
+  table.detail { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .detail th {
+    position: sticky; top: 0; background: var(--surface);
+    text-align: right; font-weight: 600; font-size: 12px; color: var(--muted);
+    padding: 8px 10px; border-bottom: 1px solid var(--axis); white-space: nowrap; cursor: pointer; user-select: none;
+  }
+  .detail th:hover { color: var(--ink); }
+  .detail th[aria-sort]::after { content: " ↓"; }
+  .detail th[aria-sort="ascending"]::after { content: " ↑"; }
+  .detail td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  .detail th:nth-child(-n+3), .detail td:nth-child(-n+3) { text-align: left; }
+  .detail tbody tr { cursor: pointer; }
+  .detail tbody tr:hover { background: var(--hover); }
+  .detail tbody tr.selected { background: var(--hover); box-shadow: inset 3px 0 0 var(--ink); }
+  .detail tbody tr.dim { opacity: 0.45; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 8px; vertical-align: -1px; }
+
+  .trace {
+    display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 16px; padding: 10px 2px 0;
+    border-top: 1px solid var(--border); font-size: 12px; color: var(--muted);
+  }
+  .trace b { color: var(--ink); font-weight: 600; }
+
+  @media (max-width: 1100px) {
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .kpi.hero { grid-column: span 2; }
+    .span-5, .span-7, .span-4 { grid-column: span 12; }
+  }
+  @media (max-width: 600px) {
+    .canvas { padding: 16px 16px 24px; }
+    .appbar .crumb, .appbar .meta { display: none; }
+    .kpis { grid-template-columns: 1fr; }
+    .kpi.hero { grid-column: auto; }
+    .kpi.hero .value { font-size: 48px; }
+    .reset { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+
+<header class="appbar">
+  <svg class="mark" viewBox="0 0 22 22" aria-hidden="true">
+    <rect x="1" y="1" width="9" height="20" rx="2" fill="#338ced"/>
+    <rect x="12" y="1" width="9" height="20" rx="2" fill="#e76624"/>
+  </svg>
+  <span class="name">Visual Trust Lab</span>
+  <span class="crumb">/ Dataset bias</span>
+  <span class="meta" id="meta"></span>
+  <button class="theme-btn" id="theme" type="button">Theme</button>
+</header>
+
+<main class="canvas">
+  <section class="intro">
+    <h1>What gives away an AI-generated image?</h1>
+    <p>Real and AI-generated images from OpenFake and Defactify, measured on the original file, before normalisation.
+      If size or format separate the classes, a detector can learn that shortcut instead of recognising AI.</p>
+  </section>
+
+  <div class="slicers" role="group" aria-label="Filters">
+    <div class="slicer"><span id="l-source">Source</span><div class="seg" id="f-source" aria-labelledby="l-source"></div></div>
+    <div class="slicer"><span id="l-label">Class</span><div class="seg" id="f-label" aria-labelledby="l-label"></div></div>
+    <div class="slicer"><label for="f-model">Model</label><select id="f-model"></select></div>
+    <button class="reset" id="reset" type="button">Clear filters</button>
+  </div>
+
+  <section class="kpis" aria-label="Indicators">
+    <div class="kpi hero">
+      <span class="label">A detector that only checked whether the image is square would be right on</span>
+      <span class="value" id="k-acc">—</span>
+      <span class="sub" id="k-acc-sub"></span>
+      <div class="split" id="k-acc-split"></div>
+    </div>
+    <div class="kpi"><span class="label">Images</span><span class="value" id="k-n">—</span><span class="sub" id="k-n-sub"></span></div>
+    <div class="kpi"><span class="label">Distinct resolutions in AI</span><span class="value" id="k-res">—</span><span class="sub" id="k-res-sub"></span></div>
+    <div class="kpi"><span class="label">AI images saved as PNG</span><span class="value" id="k-png">—</span><span class="sub" id="k-png-sub"></span></div>
+    <div class="kpi"><span class="label">Real photos with EXIF</span><span class="value" id="k-exif">—</span><span class="sub" id="k-exif-sub"></span></div>
+  </section>
+
+  <section class="grid">
+    <article class="card span-5">
+      <header>
+        <h2>Square images by model</h2>
+        <div class="legend"><span><i style="background:var(--real)"></i>Real</span><span><i style="background:var(--ai)"></i>AI</span></div>
+        <p class="desc">% with width equal to height. Click a bar to filter by that model.</p>
+      </header>
+      <div class="chart" id="c-square" role="img" aria-label="Percentage of square images by model"></div>
+    </article>
+
+    <article class="card span-7">
+      <header>
+        <h2>Resolution of every image</h2>
+        <div class="legend"><span><i class="dot" style="background:var(--real)"></i>Real</span><span><i class="dot" style="background:var(--ai)"></i>AI</span></div>
+        <p class="desc">Width × height in pixels, log scale. Circle size is the number of images at that resolution.</p>
+      </header>
+      <div class="chart" id="c-res" role="img" aria-label="Width against height of every image"></div>
+    </article>
+
+    <article class="card span-4">
+      <header>
+        <h2>File size</h2>
+        <div class="legend"><span><i style="background:var(--real)"></i>Real</span><span><i style="background:var(--ai)"></i>AI</span></div>
+        <p class="desc">Median in KB by model.</p>
+      </header>
+      <div class="chart short" id="c-kb" role="img" aria-label="Median file size by model"></div>
+    </article>
+
+    <article class="card span-4">
+      <header>
+        <h2>JPEG quality</h2>
+        <div class="legend"><span><i style="background:var(--real)"></i>Real</span><span><i style="background:var(--ai)"></i>AI</span></div>
+        <p class="desc">Estimated median (1–100) by model. Models that only output PNG are not shown.</p>
+      </header>
+      <div class="chart short" id="c-jpeg" role="img" aria-label="Median JPEG quality by model"></div>
+    </article>
+
+    <article class="card span-4">
+      <header>
+        <h2>Is the content comparable?</h2>
+        <p class="desc">What the image shows should look alike across classes; otherwise content would be a shortcut too.</p>
+      </header>
+      <table class="compare" id="compare"></table>
+      <p class="verdict" id="verdict"></p>
+    </article>
+
+    <article class="card span-12">
+      <header>
+        <h2>Detail by model</h2>
+        <p class="desc">Click a column to sort and a row to filter.</p>
+      </header>
+      <div class="table-wrap"><table class="detail" id="detail"></table></div>
+    </article>
+  </section>
+
+  <footer class="trace" id="trace"></footer>
+</main>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+(() => {
+  const DATA = JSON.parse(document.getElementById("data").textContent);
+  const ROWS = DATA.images;
+  const SOURCES = { openfake: "OpenFake", defactify: "Defactify" };
+  const LABELS = { real: "Real", fake: "AI" };
+  const FONT = '"Segoe UI", system-ui, -apple-system, sans-serif';
+  const state = { source: "all", label: "all", model: "all" };
+  const sort = { key: "label", dir: 1 };
+
+  // ---------------------------------------------------------------- utilidades
+  const $ = (id) => document.getElementById(id);
+  const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmt = (v, d = 0) => v == null || Number.isNaN(v) ? "—"
+    : v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const pctText = (v) => v == null ? "—" : fmt(v, v > 0 && v < 1 ? 1 : 0) + "%";
+  const median = (a) => {
+    const s = a.filter((v) => v != null).sort((x, y) => x - y);
+    if (!s.length) return null;
+    const m = s.length >> 1;
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  };
+  const mean = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+  const pct = (a, f) => a.length ? (100 * a.filter(f).length) / a.length : null;
+  const isSquare = (r) => Math.abs(r.width / r.height - 1) < 0.01;
+  const colorOf = (label) => css(label === "real" ? "--real" : "--ai");
+  const resOf = (r) => `${r.width}×${r.height}`;
+
+  function stats(rs) {
+    const counts = {};
+    rs.forEach((r) => { counts[resOf(r)] = (counts[resOf(r)] || 0) + 1; });
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+    return {
+      n: rs.length,
+      square: pct(rs, isSquare),
+      png: pct(rs, (r) => r.format === "png"),
+      kb: median(rs.map((r) => r.file_bytes / 1024)),
+      bpp: median(rs.map((r) => r.bits_per_pixel)),
+      jpeg: median(rs.map((r) => r.jpeg_quality)),
+      exif: pct(rs, (r) => r.has_exif),
+      brightness: mean(rs.map((r) => r.brightness)),
+      saturation: mean(rs.map((r) => r.saturation)),
+      sharpness: median(rs.map((r) => r.sharpness)),
+      words: median(rs.map((r) => r.caption_words)),
+      nRes: Object.keys(counts).length,
+      topRes: top ? top[0] : "—",
+      topResPct: top ? (100 * top[1]) / rs.length : null,
+    };
+  }
+
+  function byModel(rs) {
+    const groups = new Map();
+    rs.forEach((r) => {
+      if (!groups.has(r.model)) groups.set(r.model, { model: r.model, source: r.source, label: r.label, rows: [] });
+      groups.get(r.model).rows.push(r);
+    });
+    return [...groups.values()].map((g) => ({ ...g, ...stats(g.rows) }));
+  }
+
+  // ---------------------------------------------------------------- filtros
+  function segmented(id, key, options) {
+    const el = $(id);
+    el.replaceChildren(...options.map(([value, text]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = text;
+      b.setAttribute("aria-pressed", String(state[key] === value));
+      b.addEventListener("click", () => { state[key] = value; render(); });
+      return b;
+    }));
+  }
+
+  function renderSlicers(models) {
+    segmented("f-source", "source", [["all", "All"], ...Object.entries(SOURCES)]);
+    segmented("f-label", "label", [["all", "All"], ...Object.entries(LABELS)]);
+    const sel = $("f-model");
+    const opts = [["all", "All models"],
+      ...models.slice().sort((a, b) => a.label.localeCompare(b.label) * -1 || a.model.localeCompare(b.model))
+        .map((m) => [m.model, `${m.model} · ${LABELS[m.label]}`])];
+    sel.replaceChildren(...opts.map(([v, t]) => {
+      const o = document.createElement("option");
+      o.value = v; o.textContent = t; o.selected = v === state.model;
+      return o;
+    }));
+    $("reset").disabled = state.source === "all" && state.label === "all" && state.model === "all";
+  }
+  $("f-model").addEventListener("change", (e) => { state.model = e.target.value; render(); });
+  $("reset").addEventListener("click", () => { Object.assign(state, { source: "all", label: "all", model: "all" }); render(); });
+  const toggleModel = (model) => { state.model = state.model === model ? "all" : model; render(); };
+
+  // ---------------------------------------------------------------- KPI
+  function renderKpis(rs) {
+    const real = rs.filter((r) => r.label === "real");
+    const ai = rs.filter((r) => r.label === "fake");
+    const s = { real: stats(real), ai: stats(ai) };
+
+    if (real.length && ai.length) {
+      const hits = ai.filter(isSquare).length + real.filter((r) => !isSquare(r)).length;
+      $("k-acc").textContent = pctText((100 * hits) / rs.length);
+      $("k-acc-sub").textContent = `of the ${fmt(rs.length)} images, without looking at what they show (chance: 50%).`;
+      $("k-acc-split").innerHTML =
+        `<span>AI square: <b>${esc(pctText(s.ai.square))}</b></span>` +
+        `<span>Real square: <b>${esc(pctText(s.real.square))}</b></span>`;
+    } else {
+      $("k-acc").textContent = "—";
+      $("k-acc-sub").textContent = "Pick a selection with both real and AI images to compare them.";
+      $("k-acc-split").textContent = "";
+    }
+
+    $("k-n").textContent = fmt(rs.length);
+    $("k-n-sub").textContent = `${fmt(real.length)} real · ${fmt(ai.length)} AI`;
+    $("k-res").textContent = ai.length ? fmt(s.ai.nRes) : "—";
+    $("k-res-sub").textContent = real.length ? `against ${fmt(s.real.nRes)} in real photos` : "no real photos in the selection";
+    $("k-png").textContent = ai.length ? pctText(s.ai.png) : "—";
+    $("k-png-sub").textContent = real.length ? `Real photos as PNG: ${pctText(s.real.png)}` : "no real photos in the selection";
+    $("k-exif").textContent = real.length ? pctText(s.real.exif) : "—";
+    $("k-exif-sub").textContent = ai.length ? `AI images with EXIF: ${pctText(s.ai.exif)}` : "no AI images in the selection";
+  }
+
+  // ---------------------------------------------------------------- gráficos
+  const charts = {};
+  function chart(id) {
+    if (!charts[id]) {
+      charts[id] = echarts.init($(id), null, { renderer: "svg" });
+      new ResizeObserver(() => charts[id].resize()).observe($(id));
+    }
+    return charts[id];
+  }
+
+  function tooltip(extra = {}) {
+    return {
+      backgroundColor: css("--surface"), borderColor: css("--border"), borderWidth: 1, padding: [8, 10],
+      textStyle: { color: css("--ink"), fontFamily: FONT, fontSize: 12 },
+      extraCssText: "box-shadow:0 4px 16px rgba(0,0,0,.14);border-radius:6px;",
+      ...extra,
+    };
+  }
+  const tipRow = (color, text) => `<span style="display:inline-block;width:12px;height:2px;background:${color};margin-right:6px;vertical-align:3px"></span>${esc(text)}`;
+
+  function barChart(id, models, key, { digits = 0, suffix = "", max = null, unit = "" }) {
+    const items = models.filter((m) => m[key] != null).sort((a, b) => a[key] - b[key] || b.model.localeCompare(a.model));
+    const c = chart(id);
+    c.setOption({
+      animationDuration: 300,
+      textStyle: { fontFamily: FONT },
+      grid: { left: 8, right: 52, top: 4, bottom: 4, containLabel: true },
+      xAxis: {
+        type: "value", max, splitNumber: 4,
+        axisLabel: { color: css("--muted"), fontSize: 11, formatter: (v) => fmt(v) },
+        splitLine: { lineStyle: { color: css("--grid") } },
+      },
+      yAxis: {
+        type: "category", data: items.map((m) => m.model),
+        axisTick: { show: false }, axisLine: { lineStyle: { color: css("--axis") } },
+        axisLabel: { color: css("--ink"), fontSize: 12 },
+      },
+      tooltip: tooltip({
+        trigger: "item",
+        formatter: (p) => {
+          const m = items[p.dataIndex];
+          return `<b style="font-size:14px">${esc(fmt(m[key], digits) + suffix)}</b>${esc(unit)}<br>` +
+            tipRow(colorOf(m.label), `${m.model} · ${LABELS[m.label]} · ${SOURCES[m.source]}`) +
+            `<br><span style="color:${css("--muted")}">${esc(fmt(m.n))} images</span>`;
+        },
+      }),
+      series: [{
+        type: "bar", barMaxWidth: 16, barCategoryGap: "35%",
+        cursor: "pointer",
+        data: items.map((m) => ({
+          value: m[key],
+          itemStyle: {
+            color: colorOf(m.label), borderRadius: [0, 4, 4, 0],
+            opacity: state.model === "all" || state.model === m.model ? 1 : 0.28,
+          },
+        })),
+        label: {
+          show: true, position: "right", distance: 6, color: css("--muted"), fontSize: 11,
+          formatter: (p) => fmt(p.value, digits) + suffix,
+        },
+        emphasis: { itemStyle: { opacity: 0.85 } },
+      }],
+    }, true);
+    c.off("click");
+    c.on("click", (p) => toggleModel(items[p.dataIndex].model));
+  }
+
+  function resolutionChart(rs) {
+    const groups = new Map();
+    rs.forEach((r) => {
+      const k = `${r.label}|${r.width}|${r.height}`;
+      if (!groups.has(k)) groups.set(k, { label: r.label, w: r.width, h: r.height, n: 0, models: new Set() });
+      const g = groups.get(k); g.n += 1; g.models.add(r.model);
+    });
+    const all = [...groups.values()];
+    const sides = all.flatMap((g) => [g.w, g.h]);
+    const lo = sides.length ? 2 ** Math.floor(Math.log2(Math.min(...sides))) : 128;
+    const hi = sides.length ? 2 ** Math.ceil(Math.log2(Math.max(...sides))) : 4096;
+    const series = ["real", "fake"].map((label) => ({
+      name: LABELS[label], type: "scatter",
+      data: all.filter((g) => g.label === label).sort((a, b) => b.n - a.n)
+        .map((g) => ({ value: [g.w, g.h, g.n], models: [...g.models].join(", ") })),
+      symbolSize: (v) => Math.min(48, 8 + Math.sqrt(v[2]) * 2.4),
+      itemStyle: { color: colorOf(label), opacity: 0.82, borderColor: css("--surface"), borderWidth: 2 },
+      emphasis: { scale: 1.1, itemStyle: { opacity: 1 } },
+    }));
+    series[0].markLine = {
+      silent: true, symbol: "none", animation: false,
+      lineStyle: { color: css("--muted"), type: [6, 4], width: 1.5 },
+      label: { formatter: "square (width = height)", position: "insideEndTop", color: css("--muted"), fontSize: 11 },
+      data: [[{ coord: [lo, lo] }, { coord: [hi, hi] }]],
+    };
+    const axis = (name) => ({
+      type: "log", logBase: 2, min: lo, max: hi, name, nameLocation: "middle", nameGap: 28,
+      nameTextStyle: { color: css("--muted"), fontSize: 11 },
+      axisLabel: { color: css("--muted"), fontSize: 11, formatter: (v) => fmt(v) },
+      axisLine: { lineStyle: { color: css("--axis") } },
+      splitLine: { lineStyle: { color: css("--grid") } },
+    });
+    chart("c-res").setOption({
+      animationDuration: 300,
+      textStyle: { fontFamily: FONT },
+      grid: { left: 52, right: 20, top: 12, bottom: 40 },
+      xAxis: axis("Width (px)"),
+      yAxis: { ...axis("Height (px)"), nameGap: 40 },
+      tooltip: tooltip({
+        trigger: "item",
+        formatter: (p) => {
+          if (p.componentType !== "series") return "";
+          const [w, h, n] = p.value;
+          return `<b style="font-size:14px">${esc(fmt(n))}</b> ${n === 1 ? "image" : "images"}<br>` +
+            tipRow(p.color, `${p.seriesName} · ${w}×${h} px`) +
+            `<br><span style="color:${css("--muted")}">${esc(p.data.models)}</span>`;
+        },
+      }),
+      series,
+    }, true);
+  }
+
+  // ---------------------------------------------------------------- comparativa
+  function renderCompare(rs) {
+    const real = stats(rs.filter((r) => r.label === "real"));
+    const ai = stats(rs.filter((r) => r.label === "fake"));
+    const rows = [
+      ["Mean brightness (0–1)", "brightness", 2],
+      ["Mean saturation (0–1)", "saturation", 2],
+      ["Sharpness (median)", "sharpness", 0],
+      ["Caption words (median)", "words", 0],
+    ];
+    const t = $("compare");
+    t.innerHTML = `<thead><tr><th>Metric</th>` +
+      `<th><span class="k" style="background:var(--real)"></span>Real</th>` +
+      `<th><span class="k" style="background:var(--ai)"></span>AI</th><th>Difference</th></tr></thead>`;
+    const body = document.createElement("tbody");
+    let maxDiff = 0;
+    rows.forEach(([name, key, d]) => {
+      const a = real[key], b = ai[key];
+      const diff = a && b != null ? (100 * (b - a)) / a : null;
+      if (diff != null && key !== "sharpness") maxDiff = Math.max(maxDiff, Math.abs(diff));
+      const tr = document.createElement("tr");
+      [name, fmt(a, d), fmt(b, d), diff == null ? "—" : (diff > 0 ? "+" : "") + fmt(diff, 0) + "%"]
+        .forEach((v) => { const td = document.createElement("td"); td.textContent = v; tr.appendChild(td); });
+      body.appendChild(tr);
+    });
+    t.appendChild(body);
+    $("verdict").textContent = real.n && ai.n
+      ? (maxDiff <= 15
+        ? "Brightness, saturation and caption length nearly match: what separates the classes is the file, not the content."
+        : "In this selection the content also differs between classes.")
+      : "The selection needs both real and AI images to compare.";
+  }
+
+  // ---------------------------------------------------------------- tabla
+  const COLUMNS = [
+    ["model", "Model"], ["source", "Source"], ["label", "Class"], ["n", "Images"],
+    ["topRes", "Most common resolution"], ["nRes", "Resolutions"], ["square", "% square"],
+    ["png", "% PNG"], ["kb", "KB (median)"], ["bpp", "Bits/pixel"], ["jpeg", "JPEG quality"],
+    ["exif", "% EXIF"], ["brightness", "Brightness"], ["saturation", "Saturation"],
+  ];
+  const cell = {
+    model: (m) => m.model, source: (m) => SOURCES[m.source], label: (m) => LABELS[m.label],
+    n: (m) => fmt(m.n), topRes: (m) => `${m.topRes} (${fmt(m.topResPct)}%)`, nRes: (m) => fmt(m.nRes),
+    square: (m) => fmt(m.square), png: (m) => fmt(m.png), kb: (m) => fmt(m.kb), bpp: (m) => fmt(m.bpp, 2),
+    jpeg: (m) => fmt(m.jpeg), exif: (m) => fmt(m.exif), brightness: (m) => fmt(m.brightness, 2),
+    saturation: (m) => fmt(m.saturation, 2),
+  };
+
+  function renderTable(models) {
+    const t = $("detail");
+    const head = document.createElement("thead");
+    const hr = document.createElement("tr");
+    COLUMNS.forEach(([key, name]) => {
+      const th = document.createElement("th");
+      th.textContent = name;
+      th.tabIndex = 0;
+      if (sort.key === key) th.setAttribute("aria-sort", sort.dir > 0 ? "ascending" : "descending");
+      const go = () => { sort.dir = sort.key === key ? -sort.dir : (["model", "source", "label", "topRes"].includes(key) ? 1 : -1); sort.key = key; render(); };
+      th.addEventListener("click", go);
+      th.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+      hr.appendChild(th);
+    });
+    head.appendChild(hr);
+
+    const val = (m) => sort.key === "label" ? m.label === "real" ? 0 : 1 : m[sort.key];
+    const sorted = models.slice().sort((a, b) => {
+      const x = val(a), y = val(b);
+      if (x == null) return 1; if (y == null) return -1;
+      return (typeof x === "string" ? x.localeCompare(y) : x - y) * sort.dir || a.model.localeCompare(b.model);
+    });
+    const body = document.createElement("tbody");
+    sorted.forEach((m) => {
+      const tr = document.createElement("tr");
+      tr.tabIndex = 0;
+      if (state.model === m.model) tr.className = "selected";
+      else if (state.model !== "all") tr.className = "dim";
+      COLUMNS.forEach(([key]) => {
+        const td = document.createElement("td");
+        if (key === "model") {
+          const sw = document.createElement("span");
+          sw.className = "sw"; sw.style.background = colorOf(m.label);
+          td.append(sw, m.model);
+        } else td.textContent = cell[key](m);
+        tr.appendChild(td);
+      });
+      tr.addEventListener("click", () => toggleModel(m.model));
+      tr.addEventListener("keydown", (e) => { if (e.key === "Enter") toggleModel(m.model); });
+      body.appendChild(tr);
+    });
+    t.replaceChildren(head, body);
+  }
+
+  // ---------------------------------------------------------------- trazabilidad
+  function renderTrace() {
+    const q = DATA.quality;
+    const sum = (f) => q.filter(f).reduce((s, r) => s + r.n_records, 0);
+    const read = sum((r) => r.kind === "read");
+    const silver = sum((r) => r.kind === "silver" && r.reason === "images");
+    const dup = sum((r) => r.kind === "silver" && r.reason === "near_duplicates_marked");
+    const dropped = sum((r) => r.kind !== "read" && r.kind !== "silver");
+    const items = [
+      ["Read from Bronze", read], ["In Silver", silver], ["Dropped or quarantined", dropped], ["Near duplicates", dup],
+    ];
+    $("trace").replaceChildren(...items.map(([k, v]) => {
+      const s = document.createElement("span");
+      const b = document.createElement("b");
+      b.textContent = fmt(v);
+      s.append(`${k}: `, b);
+      return s;
+    }), Object.assign(document.createElement("span"), {
+      textContent: "Source: PostgreSQL (silver.images, gold.quality_report) · metrics of the original file, before normalisation",
+    }));
+    $("meta").textContent = `Updated ${DATA.generated_at}`;
+  }
+
+  // ---------------------------------------------------------------- todo junto
+  function render() {
+    const base = ROWS.filter((r) => (state.source === "all" || r.source === state.source)
+      && (state.label === "all" || r.label === state.label));
+    const models = byModel(base);
+    if (state.model !== "all" && !models.some((m) => m.model === state.model)) state.model = "all";
+    const sel = state.model === "all" ? base : base.filter((r) => r.model === state.model);
+
+    renderSlicers(models);
+    renderKpis(sel);
+    // Las barras muestran todos los modelos y resaltan el elegido, como el resaltado cruzado de Power BI.
+    barChart("c-square", models, "square", { suffix: "%", max: 100 });
+    barChart("c-kb", models, "kb", { unit: " KB de mediana" });
+    barChart("c-jpeg", models, "jpeg", { max: 100, unit: " de calidad JPEG" });
+    resolutionChart(sel);
+    renderCompare(sel);
+    renderTable(models);
+  }
+
+  // Tema: sigue al sistema; el botón lo fuerza a claro u oscuro.
+  const media = matchMedia("(prefers-color-scheme: dark)");
+  const isDark = () => document.documentElement.dataset.theme
+    ? document.documentElement.dataset.theme === "dark" : media.matches;
+  const themeLabel = () => { $("theme").textContent = isDark() ? "Light theme" : "Dark theme"; };
+  $("theme").addEventListener("click", () => {
+    document.documentElement.dataset.theme = isDark() ? "light" : "dark";
+    try { localStorage.setItem("vtl-theme", document.documentElement.dataset.theme); } catch (e) { /* sin almacenamiento */ }
+    themeLabel(); render();
+  });
+  media.addEventListener("change", () => { themeLabel(); render(); });
+  try {
+    const saved = localStorage.getItem("vtl-theme");
+    if (saved) document.documentElement.dataset.theme = saved;
+  } catch (e) { /* sin almacenamiento */ }
+
+  themeLabel();
+  renderTrace();
+  if (window.echarts) render();
+  else document.querySelector(".grid").insertAdjacentHTML("beforebegin",
+    "<p>ECharts could not be loaded (an internet connection is needed).</p>");
+})();
+</script>
+</body>
+</html>
