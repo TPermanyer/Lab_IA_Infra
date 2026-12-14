@@ -3,7 +3,7 @@
 ¿En qué se diferencian las imágenes reales de las generadas por IA, y qué sesgos
 de los datasets podrían engañar a un detector?
 
-**Estado:** hechas Extract (Bronze), Transform (Silver y Gold) y Load (PostgreSQL). Falta el dashboard.
+**Estado:** hechas Extract (Bronze), Transform (Silver y Gold), Load (PostgreSQL) y el dashboard.
 
 ## Cómo ejecutarlo desde cero
 
@@ -68,6 +68,7 @@ Otras órdenes útiles:
 uv run python main.py --stage extract     # solo descarga a Bronze
 uv run python main.py --stage transform   # reconstruye Silver y Gold desde Bronze, sin red
 uv run python main.py --stage load        # carga Silver y Gold en PostgreSQL
+uv run python main.py --stage dashboard   # regenera data/dashboard/index.html desde PostgreSQL
 uv run python scripts/sample_run.py       # prueba rápida con ~40 imágenes en data/sample/
 docker compose exec postgres psql -U vtl visual_trust   # consola SQL de la base
 docker compose down                       # para PostgreSQL (con -v borra también sus datos)
@@ -184,6 +185,15 @@ FROM gold.class_summary
 WHERE label = 'fake' AND model <> 'all'
 ORDER BY source, model;
 ```
+
+## Dashboard
+
+`python main.py` acaba generando `data/dashboard/index.html`: un único archivo que se abre con doble
+clic en el navegador (necesita internet para cargar ECharts). Código en [`dashboard/`](dashboard).
+
+Lee `silver.images` y `gold.quality_report` de PostgreSQL e incrusta en el HTML solo las métricas de
+cada imagen (sin textos ni imágenes), para que los filtros por fuente, clase y modelo recalculen todos
+los indicadores en el navegador. Al hacer clic en una barra o en una fila se filtra por ese modelo.
 
 ## Tests
 
