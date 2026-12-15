@@ -2,7 +2,7 @@
 -- idempotente (IF NOT EXISTS): crearlo dos veces no cambia nada.
 --
 --   silver.images            una fila por imagen (= data/silver/images.parquet)
---   gold.*                   las tablas agregadas que lee el dashboard
+--   gold.*                   las tablas de análisis (el dashboard solo lee Gold)
 --   etl.load_runs            una fila por cada carga: cuándo, de qué datos y qué cambió
 --
 -- Las imágenes NO se guardan aquí: siguen en data/silver/images/ y la base
@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS silver.images (
     CHECK (is_ai = (label = 'fake'))
 );
 
--- Los filtros típicos del dashboard: por fuente, clase y modelo.
+-- Los filtros típicos: por fuente, clase y modelo.
 CREATE INDEX IF NOT EXISTS images_source_label_model ON silver.images (source, label, model);
 
 -- ---------------------------------------------------------------- Gold
@@ -112,6 +112,27 @@ CREATE TABLE IF NOT EXISTS gold.quality_report (
     reason    text   NOT NULL,
     n_records bigint NOT NULL CHECK (n_records >= 0),
     PRIMARY KEY (kind, reason)
+);
+
+-- Una fila por imagen, solo con las métricas que dibuja el dashboard: sus filtros
+-- recalculan medianas, y eso no se puede hacer con tablas ya agregadas.
+CREATE TABLE IF NOT EXISTS gold.dashboard_images (
+    image_id       char(64)         NOT NULL,
+    source         text             NOT NULL,
+    label          text             NOT NULL CHECK (label IN ('real', 'fake')),
+    model          text             NOT NULL,
+    format         text             NOT NULL,
+    width          integer          NOT NULL CHECK (width > 0),
+    height         integer          NOT NULL CHECK (height > 0),
+    file_bytes     bigint           NOT NULL CHECK (file_bytes > 0),
+    bits_per_pixel double precision NOT NULL,
+    jpeg_quality   integer          CHECK (jpeg_quality BETWEEN 1 AND 100),  -- NULL si no es JPEG
+    has_exif       boolean          NOT NULL,
+    brightness     double precision NOT NULL CHECK (brightness BETWEEN 0 AND 1),
+    saturation     double precision NOT NULL CHECK (saturation BETWEEN 0 AND 1),
+    sharpness      double precision NOT NULL,
+    caption_words  integer          NOT NULL CHECK (caption_words >= 0),
+    PRIMARY KEY (image_id)
 );
 
 -- ---------------------------------------------------------------- Trazabilidad

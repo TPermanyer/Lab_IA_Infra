@@ -1,8 +1,8 @@
 """Etapa Dashboard: PostgreSQL -> data/dashboard/index.html.
 
-Lee silver.images (una fila por imagen, para que los filtros recalculen todo en el
-navegador) y gold.quality_report, y los incrusta en un único HTML que se abre con
-doble clic. No guarda imágenes ni textos: solo las métricas que se dibujan.
+Solo lee la capa Gold: gold.dashboard_images (una fila por imagen, para que los filtros
+recalculen todo en el navegador) y gold.quality_report. Los incrusta en un único HTML que
+se abre con doble clic. No guarda imágenes ni textos: solo las métricas que se dibujan.
 """
 
 import json
@@ -30,12 +30,12 @@ def render(images: list[dict], quality: list[dict], generated_at: str) -> str:
 
 def build(out_path: Path, conninfo: str | None = None) -> Path:
     with db.connect(conninfo or db.conninfo_from_env()) as conn, conn.cursor(row_factory=dict_row) as cur:
-        cur.execute(f"SELECT {', '.join(COLUMNS)} FROM silver.images ORDER BY image_id")
+        cur.execute(f"SELECT {', '.join(COLUMNS)} FROM gold.dashboard_images ORDER BY image_id")
         images = cur.fetchall()
         cur.execute("SELECT kind, reason, n_records FROM gold.quality_report ORDER BY kind, reason")
         quality = cur.fetchall()
     if not images:
-        raise db.LoadError("silver.images está vacía: ejecuta antes `python main.py --stage load`.")
+        raise db.LoadError("gold.dashboard_images está vacía: ejecuta antes `python main.py --stage load`.")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(render(images, quality, datetime.now().strftime("%Y-%m-%d %H:%M")), encoding="utf-8")
     log.info("dashboard: %d imágenes en %s", len(images), out_path)
