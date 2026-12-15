@@ -13,7 +13,7 @@ import yaml
 from PIL import Image
 
 from etl_extract.bronze import Snapshot
-from etl_transform import images, run, silver, text
+from etl_transform import gold, images, run, silver, text
 from etl_transform.sources import Filtered, Invalid, defactify, model_family, openfake
 
 CONFIG = Path(__file__).parents[1] / "config" / "transform.yaml"
@@ -193,6 +193,9 @@ def test_bronze_to_silver_and_gold(bronze):
     assert overall["n_images"] == 1 and overall["pct_gps"] == 100
     formats = pd.read_parquet(bronze / "gold/format_distribution.parquet")
     assert set(formats["source"]) == {"openfake", "all"}
+    dash = pd.read_parquet(bronze / "gold/dashboard_images.parquet")
+    assert list(dash.columns) == gold.DASHBOARD_COLUMNS and dash["image_id"].is_unique
+    assert len(dash) == pd.read_parquet(bronze / "silver/images.parquet").shape[0]
     manifest = json.loads((bronze / "gold/manifest.json").read_text())
     assert manifest["tables"]["dimensions"]["key"] == ["source", "label", "model", "width", "height"]
 

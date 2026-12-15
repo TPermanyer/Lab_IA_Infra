@@ -1,4 +1,4 @@
-"""Capa Gold: tablas pequeñas, ya agregadas, que el dashboard lee directamente.
+"""Capa Gold: tablas pequeñas y listas para analizar. El dashboard solo lee esta capa.
 
 Se construyen solo a partir de Silver. Cada tabla responde a una pregunta:
 
@@ -8,6 +8,9 @@ Se construyen solo a partir de Silver. Cada tabla responde a una pregunta:
     format_distribution.parquet  ¿El formato de archivo delata la clase? (sesgo PNG/JPEG)
     dimensions.parquet           ¿Las resoluciones delatan al generador? (p. ej. 1024x1024)
     quality_report.parquet       ¿Qué se ha descartado en Transform y por qué?
+    dashboard_images.parquet     Una fila por imagen, solo con las métricas que dibuja el
+                                 dashboard. No está agregada: los filtros recalculan medianas,
+                                 y una mediana no se puede sacar de las medianas de cada grupo.
 
 `key` de cada tabla = columnas que identifican una fila; Load puede usarlas para
 hacer upserts idempotentes.
@@ -26,7 +29,13 @@ KEYS = {
     "format_distribution": ["source", "label", "format"],
     "dimensions": ["source", "label", "model", "width", "height"],
     "quality_report": ["kind", "reason"],
+    "dashboard_images": ["image_id"],
 }
+
+# Sin textos, rutas ni huellas: el dashboard no los necesita.
+DASHBOARD_COLUMNS = ["image_id", "source", "label", "model", "format", "width", "height", "file_bytes",
+                     "bits_per_pixel", "jpeg_quality", "has_exif", "brightness", "saturation",
+                     "sharpness", "caption_words"]
 
 
 def _summary(df: pd.DataFrame, by: list[str]) -> pd.DataFrame:
@@ -92,6 +101,12 @@ def quality_report(manifest: dict) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["kind", "reason", "n_records"])
 
 
+def dashboard_images(df: pd.DataFrame) -> pd.DataFrame:
+    # pandas lee como float una columna de enteros con nulos (los PNG no tienen calidad JPEG).
+    out = df[DASHBOARD_COLUMNS].astype({"jpeg_quality": "Int64"})
+    return out.sort_values("image_id", ignore_index=True)
+
+
 def build(silver_dir: Path, gold_dir: Path) -> dict:
     df = pd.read_parquet(silver_dir / "images.parquet")
     manifest = json.loads((silver_dir / "manifest.json").read_text(encoding="utf-8"))
@@ -100,6 +115,7 @@ def build(silver_dir: Path, gold_dir: Path) -> dict:
         "format_distribution": format_distribution(df),
         "dimensions": dimensions(df),
         "quality_report": quality_report(manifest),
+        "dashboard_images": dashboard_images(df),
     }
     tmp = gold_dir.with_name(gold_dir.name + ".tmp")
     shutil.rmtree(tmp, ignore_errors=True)

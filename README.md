@@ -122,6 +122,7 @@ data/gold/
 ├── format_distribution.parquet  formato de archivo por clase (sesgo PNG/JPEG)
 ├── dimensions.parquet           resoluciones por modelo (p. ej. siempre 1024x1024)
 ├── quality_report.parquet       leídos, filtrados, en cuarentena y duplicados
+├── dashboard_images.parquet     una fila por imagen, solo con las métricas del dashboard
 └── manifest.json                tablas, claves (para que Load haga upserts) y origen
 ```
 
@@ -158,10 +159,11 @@ ni transforma nada.
 ```
 PostgreSQL 16 (base visual_trust)
 ├── silver.images            una fila por imagen, como data/silver/images.parquet
-├── gold.class_summary       las cuatro tablas de data/gold, que lee el dashboard
+├── gold.class_summary       las cinco tablas de data/gold
 ├── gold.format_distribution
 ├── gold.dimensions
 ├── gold.quality_report
+├── gold.dashboard_images    una fila por imagen con las métricas que dibuja el dashboard
 └── etl.load_runs            una fila por carga: cuándo, de qué datos, qué ha cambiado y si ha ido bien
 ```
 
@@ -191,9 +193,10 @@ ORDER BY source, model;
 `python main.py` acaba generando `data/dashboard/index.html`: un único archivo que se abre con doble
 clic en el navegador (necesita internet para cargar ECharts). Código en [`dashboard/`](dashboard).
 
-Lee `silver.images` y `gold.quality_report` de PostgreSQL e incrusta en el HTML solo las métricas de
-cada imagen (sin textos ni imágenes), para que los filtros por fuente, clase y modelo recalculen todos
-los indicadores en el navegador. Al hacer clic en una barra o en una fila se filtra por ese modelo.
+Solo lee la capa Gold de PostgreSQL: `gold.dashboard_images` y `gold.quality_report`. La primera tiene
+una fila por imagen porque los filtros recalculan medianas en el navegador, y la mediana de un grupo no
+se puede sacar de las medianas de sus partes. En el HTML solo van métricas, sin textos ni imágenes. Al
+hacer clic en una barra o en una fila se filtra por ese modelo.
 
 ## Tests
 
