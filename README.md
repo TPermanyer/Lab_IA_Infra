@@ -74,7 +74,7 @@ docker compose exec postgres psql -U vtl visual_trust   # consola SQL de la base
 docker compose down                       # para PostgreSQL (con -v borra también sus datos)
 ```
 
-Los datos no están en GitHub: los genera el paso 4. Las versiones de los datasets y la muestra
+Los datos no están en GitHub: los genera el paso 5. Las versiones de los datasets y la muestra
 están fijadas en `config/datasets.yaml`, así que cualquiera obtiene las mismas imágenes.
 
 ## De dónde salen los datos
@@ -204,6 +204,6 @@ hacer clic en una barra o en una fila se filtra por ese modelo.
 uv run pytest
 ```
 
-Hay tests sin red para Extract, Transform y Load (57 en total). Los 5 tests de integración de
+Hay 58 tests: 18 de Extract, 26 de Transform, 13 de Load y 1 del dashboard. Los 5 tests de integración de
 Load crean una base temporal en el PostgreSQL de `docker compose up -d` y la borran al
 acabar; si PostgreSQL no está arrancado, se saltan solos.
